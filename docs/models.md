@@ -69,7 +69,7 @@ PyTorch Tabular also accepts custom loss functions (which are drop in replacemen
 
 While the Loss functions drive the gradient based optimization, we keep track of the metrics that we care about during training. By default, PyTorch Tabular tracks Accuracy for classification and Mean Squared Error for regression. You can choose any functional metrics (as a list of strings) from [TorchMetrics](https://torchmetrics.readthedocs.io/en/stable/references/metric.html).
 
-Some metrics need some parameters to work the way we expect it to. For eg. the averaging scheme for a multi-class f1 score. Such parameters can be fed in through `metrics_params`, which is a list of dictionaries holding the parameters for the metrics declared in the same order. In classification metrics, PyTorch Tabular also needs to know whether the metric defined expects the predicted class (like Accuracy) or the predicted probability (like ROCAUC). This can be specified by `metrics_prob_input` which is a list of `True` or `False`, one for each custom metric you define.  Length of `metrics_params`, `metrics_prob_input` and `metrics` should be the same.
+Some metrics need some parameters to work the way we expect it to. For eg. the averaging scheme for a multi-class f1 score. Such parameters can be fed in through `metrics_params`, which is a list of dictionaries holding the parameters for the metrics declared in the same order. In classification metrics, PyTorch Tabular also needs to know whether the metric defined expects the predicted class (like Accuracy) or the predicted probability (like ROCAUC). This can be specified by `metrics_prob_input` which is a list of `True` or `False`, one for each metric defined in the model config.  Length of `metrics_params`, `metrics_prob_input` and `metrics` should be the same.
 
 ```python
 metrics = ["accuracy", "f1_score"]
@@ -77,7 +77,21 @@ metrics_prob_input = [False, False]
 metrics_params = [{}, {num_classes: 2}]
 ```
 
-PyTorch Tabular also accepts custom metric functions with a signature `callable(pred:torch.Tensor,target:torch.Tensor)` through the parameters `custom_metric` (the callable) and `custom_metric_params` (a dictionary with parameters to be passed to the metric) in the `fit` method of the `TabularModel`
+Pass custom metric functions to `TabularModel.fit()` as a list in `metrics`. Each function takes two
+PyTorch tensors, `metric_fn(pred, target)`. Supply one entry in `metrics_prob_inputs` per function,
+in the same order. For classification, use `True` to receive softmax probabilities over the classes or
+`False` to receive predicted class indices. Classification metrics also receive `task` and
+`num_classes` as keyword arguments. Use `False` for regression.
+
+For example, a binary Brier score uses the probability of the class encoded as `1`:
+
+```python
+def binary_brier_score(pred, target, **kwargs):
+    return ((pred[..., 1] - target.float()) ** 2).mean()
+
+
+tabular_model.fit(train, metrics=[binary_brier_score], metrics_prob_inputs=[True])
+```
 
 ### Target Range for Regression
 

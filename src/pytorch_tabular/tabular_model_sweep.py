@@ -382,18 +382,21 @@ def model_sweep(
 
                 if return_best_model:
                     tabular_model.datamodule = None
+                    score = res_dict[f"test_{rank_metric[0]}"]
+                    # Keep the first model as a fallback if all scores are missing.
                     if best_model is None:
-                        best_model = copy.deepcopy(tabular_model)
-                        best_score = res_dict[f"test_{rank_metric[0]}"]
+                        improved = True
+                    elif pd.isna(score):
+                        improved = False
+                    elif pd.isna(best_score):
+                        improved = True
+                    elif is_lower_better:
+                        improved = score < best_score
                     else:
-                        if is_lower_better:
-                            if res_dict[f"test_{rank_metric[0]}"] < best_score:
-                                best_model = copy.deepcopy(tabular_model)
-                                best_score = res_dict[f"test_{rank_metric[0]}"]
-                        else:
-                            if res_dict[f"test_{rank_metric[0]}"] > best_score:
-                                best_model = copy.deepcopy(tabular_model)
-                                best_score = res_dict[f"test_{rank_metric[0]}"]
+                        improved = score > best_score
+                    if improved:
+                        best_model = copy.deepcopy(tabular_model)
+                        best_score = score
 
             if verbose:
                 logger.info(f"Finished Training {name}")
